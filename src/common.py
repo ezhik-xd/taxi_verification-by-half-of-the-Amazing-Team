@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Общие функции проекта (этапы 0–2): загрузка, очистка, признаки, split и Pipeline.
 
-Модуль используется ноутбуком ``notebooks/01_data_processing.ipynb`` и
-юнит-тестами ``tests/test_common.py``. Все преобразования, которые должны
+Модуль используется ноутбуком ``notebooks/01_data_processing.ipynb``,
+CLI-пайплайном ``src/run_data_processing.py`` и юнит-тестами
+``tests/test_common.py``. Все преобразования, которые должны
 обучаться по данным (imputer, scaler, one-hot encoder), вынесены в
 ``build_preprocessor`` / ``build_pipeline`` и применяются только к train.
 """
