@@ -2,11 +2,25 @@
 """Модели этапов ML Engineer: Decision Tree и ансамбли."""
 from __future__ import annotations
 
-from lightgbm import LGBMClassifier
 from sklearn.ensemble import RandomForestClassifier, VotingClassifier
 from sklearn.tree import DecisionTreeClassifier
 
-from common import RANDOM_STATE, build_pipeline
+try:  # запуск как модуль: python -m src.run_ml_engineer
+    from .common import RANDOM_STATE, build_pipeline
+except ImportError:  # запуск как скрипта: python src/run_ml_engineer.py
+    from common import RANDOM_STATE, build_pipeline
+
+
+def _import_lgbm_classifier():
+    """Ленивый импорт LightGBM с понятным сообщением об установке."""
+    try:
+        from lightgbm import LGBMClassifier
+    except ImportError as exc:
+        raise ImportError(
+            "Для моделей LightGBM и Soft Voting требуется пакет lightgbm. "
+            "Установите зависимости: pip install -r requirements.txt"
+        ) from exc
+    return LGBMClassifier
 
 
 def build_decision_tree_pipeline(
@@ -42,6 +56,7 @@ def build_random_forest_pipeline(random_state: int = RANDOM_STATE, **params):
 
 def build_lightgbm_pipeline(random_state: int = RANDOM_STATE, **params):
     """Собрать Pipeline с LightGBM."""
+    LGBMClassifier = _import_lgbm_classifier()
     defaults = {
         "n_estimators": 300,
         "learning_rate": 0.05,
@@ -58,8 +73,9 @@ def build_lightgbm_pipeline(random_state: int = RANDOM_STATE, **params):
     return build_pipeline(LGBMClassifier(**defaults))
 
 
-def build_voting_pipeline(random_state: int = RANDOM_STATE):
+def build_voting_pipeline(random_state: int = RANDOM_STATE, rf_n_jobs: int = 1):
     """Собрать soft Voting из Random Forest и LightGBM."""
+    LGBMClassifier = _import_lgbm_classifier()
     voting = VotingClassifier(
         estimators=[
             (
@@ -67,7 +83,7 @@ def build_voting_pipeline(random_state: int = RANDOM_STATE):
                 RandomForestClassifier(
                     n_estimators=300,
                     oob_score=False,
-                    n_jobs=-1,
+                    n_jobs=rf_n_jobs,
                     random_state=random_state,
                 ),
             ),

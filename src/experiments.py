@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -10,22 +11,32 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.metrics import ConfusionMatrixDisplay
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_score
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_validate
 from sklearn.tree import plot_tree
 
-from common import RANDOM_STATE
-from metrics import evaluate_classifier, oob_roc_auc
-from models import (
-    build_decision_tree_pipeline,
-    build_lightgbm_pipeline,
-    build_random_forest_pipeline,
-    build_voting_pipeline,
-)
+try:  # запуск как модуль: python -m src.run_ml_engineer
+    from .common import RANDOM_STATE
+    from .metrics import evaluate_classifier, oob_roc_auc
+    from .models import (
+        build_decision_tree_pipeline,
+        build_lightgbm_pipeline,
+        build_random_forest_pipeline,
+        build_voting_pipeline,
+    )
+except ImportError:  # запуск как скрипта: python src/run_ml_engineer.py
+    from common import RANDOM_STATE
+    from metrics import evaluate_classifier, oob_roc_auc
+    from models import (
+        build_decision_tree_pipeline,
+        build_lightgbm_pipeline,
+        build_random_forest_pipeline,
+        build_voting_pipeline,
+    )
 
 
-def _loaded_local_modules() -> None:
-    """Ensure modules are loaded from this project, not an installed package."""
-    return None
+def _slugify_model_name(name: str) -> str:
+    """Преобразовать имя модели в безопасный суффикс имени файла."""
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
 
 
 def _prepare_output_dirs(
@@ -224,9 +235,15 @@ def plot_depth_overfit(depth_table: pd.DataFrame, output_path: str | Path) -> No
     plt.close(figure)
 
 
-def _cv_summary(search: GridSearchCV) -> tuple[float, float]:
+def _cv_summary(search: GridSearchCV) -> tuple[float, float, float, float]:
     index = int(search.best_index_)
-    return float(search.best_score_), float(search.cv_results_["std_test_score"][index])
+    cv_results = search.cv_results_
+    return (
+        float(cv_results["mean_test_roc_auc"][index]),
+        float(cv_results["std_test_roc_auc"][index]),
+        float(cv_results["mean_test_f1"][index]),
+        float(cv_results["mean_test_recall"][index]),
+    )
 
 
 def _comparison_row(
@@ -236,6 +253,8 @@ def _comparison_row(
     y_test: pd.Series,
     cv_mean: float,
     cv_std: float,
+    cv_f1: float,
+    cv_recall: float,
     oob_score: float | None = None,
 ) -> dict[str, Any]:
     test_metrics = evaluate_classifier(model, X_test, y_test)
@@ -243,6 +262,8 @@ def _comparison_row(
         "model": name,
         "cv_roc_auc": cv_mean,
         "cv_std": cv_std,
+        "cv_f1": cv_f1,
+        "cv_recall": cv_recall,
         "oob_roc_auc": oob_score,
         "test_roc_auc": test_metrics["roc_auc"],
         "test_f1": test_metrics["f1"],
@@ -294,18 +315,19 @@ def run_ensemble_comparison(
     """Подобрать RF, LightGBM и soft Voting по CV ROC-AUC и сравнить на test."""
     results_path, figures_path = _prepare_output_dirs(results_dir, figures_dir)
     cv = StratifiedKFold(n_splits=cv_splits, shuffle=True, random_state=random_state)
+    scoring = {"roc_auc": "roc_auc", "f1": "f1", "recall": "recall"}
     searches: dict[str, GridSearchCV] = {
         "Random Forest": GridSearchCV(
-            build_random_forest_pipeline(random_state=random_state),
+            build_random_forest_pipeline(random_state=random_state, n_jobs=1),
             param_grid={
                 "model__n_estimators": [250, 500],
                 "model__max_depth": [None, 12],
                 "model__min_samples_leaf": [1, 3],
                 "model__max_features": ["sqrt", 0.7],
             },
-            scoring="roc_auc",
+            scoring=scoring,
+            refit="roc_auc",
             cv=cv,
-            refit=True,
             n_jobs=-1,
             return_train_score=False,
             error_score="raise",
@@ -318,24 +340,24 @@ def run_ensemble_comparison(
                 "model__num_leaves": [15, 31],
                 "model__max_depth": [-1, 8],
             },
-            scoring="roc_auc",
+            scoring=scoring,
+            refit="roc_auc",
             cv=cv,
-            refit=True,
             n_jobs=-1,
             return_train_score=False,
             error_score="raise",
         ),
         "Soft Voting (RF + LightGBM)": GridSearchCV(
-            build_voting_pipeline(random_state=random_state),
+            build_voting_pipeline(random_state=random_state, rf_n_jobs=1),
             param_grid={
                 "model__rf__max_depth": [None, 12],
                 "model__rf__min_samples_leaf": [1, 3],
                 "model__lightgbm__n_estimators": [200, 400],
                 "model__lightgbm__num_leaves": [15, 31],
             },
-            scoring="roc_auc",
+            scoring=scoring,
+            refit="roc_auc",
             cv=cv,
-            refit=True,
             n_jobs=-1,
             return_train_score=False,
             error_score="raise",
@@ -347,8 +369,12 @@ def run_ensemble_comparison(
     for name, search in searches.items():
         search.fit(X_train, y_train)
         fitted[name] = search.best_estimator_
-        cv_mean, cv_std = _cv_summary(search)
-        oob = oob_roc_auc(search.best_estimator_) if name == "Random Forest" else None
+        cv_mean, cv_std, cv_f1, cv_recall = _cv_summary(search)
+        oob = (
+            oob_roc_auc(search.best_estimator_, y=y_train)
+            if name == "Random Forest"
+            else None
+        )
         rows.append(
             _comparison_row(
                 name,
@@ -357,6 +383,8 @@ def run_ensemble_comparison(
                 y_test,
                 cv_mean,
                 cv_std,
+                cv_f1,
+                cv_recall,
                 oob,
             )
         )
@@ -365,8 +393,13 @@ def run_ensemble_comparison(
     tree = build_decision_tree_pipeline(
         criterion="gini", max_depth=3, random_state=random_state
     )
-    tree_cv = cross_val_score(
-        tree, X_train, y_train, cv=cv, scoring="roc_auc", n_jobs=-1
+    tree_cv = cross_validate(
+        tree,
+        X_train,
+        y_train,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=-1,
     )
     tree.fit(X_train, y_train)
     fitted["Decision Tree (gini, depth=3)"] = tree
@@ -376,8 +409,10 @@ def run_ensemble_comparison(
             tree,
             X_test,
             y_test,
-            float(tree_cv.mean()),
-            float(tree_cv.std(ddof=0)),
+            float(tree_cv["test_roc_auc"].mean()),
+            float(tree_cv["test_roc_auc"].std(ddof=0)),
+            float(tree_cv["test_f1"].mean()),
+            float(tree_cv["test_recall"].mean()),
         )
     )
 
@@ -387,6 +422,7 @@ def run_ensemble_comparison(
     comparison.loc[best_index, "selected_by_cv"] = True
     best_name = str(comparison.loc[best_index, "model"])
 
+    cv_result_files: list[str] = []
     if results_path is not None:
         comparison.sort_values("cv_roc_auc", ascending=False).to_csv(
             results_path / "model_comparison.csv", index=False
@@ -396,10 +432,11 @@ def run_ensemble_comparison(
             json.dumps(best_params, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         for name, search in searches.items():
-            safe_name = name.lower().replace(" ", "_").replace("(", "").replace(")", "")
+            filename = f"cv_results_{_slugify_model_name(name)}.csv"
             pd.DataFrame(search.cv_results_).to_csv(
-                results_path / f"cv_results_{safe_name}.csv", index=False
+                results_path / filename, index=False
             )
+            cv_result_files.append(filename)
 
     if figures_path is not None:
         _save_ensemble_confusion_matrices(fitted, X_test, y_test, figures_path)
@@ -410,4 +447,5 @@ def run_ensemble_comparison(
         "best_estimator": fitted[best_name],
         "fitted_models": fitted,
         "searches": searches,
+        "cv_result_files": cv_result_files,
     }

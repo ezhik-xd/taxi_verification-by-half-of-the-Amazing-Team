@@ -68,10 +68,15 @@ def oob_roc_auc(
     if oob_proba is None or y is None:
         return None
 
-    probabilities = np.asarray(oob_proba)
+    probabilities = np.asarray(oob_proba, dtype=float)
     if probabilities.ndim != 2 or probabilities.shape[1] < 2:
         return None
+    y_true = np.asarray(y).astype(int)
+    pos_proba = probabilities[:, 1]
+    valid = np.isfinite(pos_proba)
+    if int(valid.sum()) == 0:
+        return None
     try:
-        return float(roc_auc_score(np.asarray(y).astype(int), probabilities[:, 1]))
+        return float(roc_auc_score(y_true[valid], pos_proba[valid]))
     except ValueError:
         return None
