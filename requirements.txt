@@ -1,0 +1,12 @@
+# Этапы 0–2 (Data Engineer): загрузка, EDA, предобработка, тесты
+pandas==2.3.3
+numpy==2.2.6
+scikit-learn==1.7.2
+matplotlib==3.10.9
+seaborn==0.13.2
+pytest==8.3.3
+
+# Этапы 3–6 (ML Engineer / Data Analyst): деревья, ансамбли, интерпретация
+lightgbm==4.7.0
+shap==0.49.1
+imbalanced-learn==0.14.2
