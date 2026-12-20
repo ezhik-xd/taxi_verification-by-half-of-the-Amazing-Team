@@ -11,7 +11,6 @@
 **Набор данных:** [`taxi_data.csv`](data/README.md) — учебный датасет заказов такси (прилагается к ЛР № 6 в СДО; публичной ссылки нет, сам CSV в репозиторий не загружается).  
 **Методы варианта 2:** `Decision Tree` (baseline) · `Random Forest` · `LightGBM` · `Soft Voting (RF + LightGBM)`.
 
-> В отличие от базового шаблона с ноутбуками, весь рабочий пайплайн проекта (этапы 0–5) вынесен в воспроизводимые CLI-скрипты в `src/` с модульными тестами в `tests/`.
 
 ---
 
@@ -82,10 +81,6 @@ python src/run_data_analysis.py
 # Проверка тестами (этапы 0–2)
 python -m pytest -q
 ```
-
-> В VS Code убедитесь, что выбран интерпретатор **`.venv\Scripts\python.exe`** (`Ctrl+Shift+P` → `Python: Select Interpreter`), чтобы `shap` и `lightgbm` загружались из проектного окружения.  
-> Для `src/run_data_processing.py` доступны флаги `--data`, `--figures-dir`, `--results-dir`, `--skip-figures`, `--test-size`, `--random-state`.  
-> Запуск `python src/common.py` также автоматически передаёт управление в `src/run_data_processing.py`.
 
 ---
 
@@ -294,4 +289,4 @@ train: 3 921 (49.12%)   │   test: 981 (49.13%)
 
 ---
 
-> Примечание: набор данных `taxi_data.csv`, презентация и персональные данные участников в репозиторий не выкладываются.
+
