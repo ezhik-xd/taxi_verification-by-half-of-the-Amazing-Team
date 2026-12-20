@@ -291,3 +291,18 @@ def build_pipeline(
             ("model", model),
         ]
     )
+
+
+if __name__ == "__main__":
+    import sys
+
+    print(
+        "src/common.py — библиотека общих функций этапов 0–2. "
+        "Передаю запуск в src/run_data_processing.py...\n"
+    )
+    if __package__:
+        from .run_data_processing import main as run_cli
+    else:
+        from run_data_processing import main as run_cli
+
+    raise SystemExit(run_cli(sys.argv[1:]))
