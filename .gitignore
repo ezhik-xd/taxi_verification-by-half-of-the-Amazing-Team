@@ -1,0 +1,41 @@
+# данные (не коммитим)
+data/*
+!data/README.md
+
+# генерируемые артефакты
+figures/*.png
+figures/*.pdf
+results/*.csv
+results/*.json
+models/*.joblib
+models/*.pkl
+
+# окружение
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# секреты
+.env
+*.key
+kaggle.json
+
+# презентация (сдаётся отдельно, не в репозитории)
+*.pptx
+*.pdf
+
+# ОС
+.DS_Store
+Thumbs.db
+
+# редакторы
+.vscode/
+.idea/
+*.swp
