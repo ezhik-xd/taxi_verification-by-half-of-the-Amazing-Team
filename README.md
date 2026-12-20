@@ -1,6 +1,6 @@
 # Предсказание завершения поездки такси после получения оффера
 
-![Вариант](https://img.shields.io/badge/вариант-2-blue)
+![Вариант](https://img.shields.io/badge/Вариант-2-blue)
 ![Python](https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.7.2-F7931E)
 ![LightGBM](https://img.shields.io/badge/LightGBM-4.7.0-brightgreen)
